@@ -1,7 +1,7 @@
 """Supplementary 50-digit mpmath evaluation for Glasby-Praeger-Xia (2016) Open Problem.
 
 Clearly labeled as supplementary high-precision numerical verification of the
-transcendental constant C = pi^2/6 + 4*ln(2) - 2, the series convergence, and
+explicit closed-form constant C = pi^2/6 + 4*ln(2) - 2, the series convergence, and
 the finite-r PNT-corrected comparison. It is NOT substituted for exact proofs.
 """
 from __future__ import annotations
@@ -18,13 +18,16 @@ def exact_constant() -> mp.mpf:
 
 
 def pnt_corrected_c_eff(r: int) -> mp.mpf:
-    """Numerical integral of the leading m=1 + m=2 density divided by log(t)."""
+    """Numerical integral of the leading m=1 + m=2 density divided by log(t) over [sqrt(r), 2r]."""
     total = mp.mpf(0)
-    k_max = int(mp.sqrt(r))
-    # m = 2 bands: t in (r/(k+1), r/k)
+    lo_t = mp.sqrt(r)
+    k_max = int(mp.floor(lo_t))
+    # m = 2 bands: t in [max(sqrt(r), r/(k+1)), r/k]
     for k in range(1, k_max + 1):
-        a = mp.mpf(r) / (k + 1)
+        a = max(lo_t, mp.mpf(r) / (k + 1))
         b = mp.mpf(r) / k
+        if a >= b:
+            continue
         def f2(t: mp.mpf, kk: int = k) -> mp.mpf:
             r1 = r - kk * t
             return ((2 * kk + 1) * t - 2 * min(r1, t - r1)) / mp.log(t)
@@ -33,7 +36,7 @@ def pnt_corrected_c_eff(r: int) -> mp.mpf:
             total += mp.quad(f2, [a, mid, b])
         else:
             total += mp.quad(f2, [a, b])
-    # m = 1 band: t in (r, 2r)
+    # m = 1 band: t in [r, 2r]
     def f1(t: mp.mpf) -> mp.mpf:
         return (2 * r - t) / mp.log(t)
     total += mp.quad(f1, [mp.mpf(r), mp.mpf(2 * r)])

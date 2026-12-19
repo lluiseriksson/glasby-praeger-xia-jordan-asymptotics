@@ -48,13 +48,24 @@ def test_manifest_status_and_r6_erratum() -> None:
         m = vzf.z_by_levels(6, w["s_verified"], w["p"])
         masks.add(m)
     assert len(masks) == 27
-    # Confirm r=1..5 and r=7..12 match GPX Table 1 exactly
+    # Confirm r=1..5 and r=7..12 match GPX Table 4 (p. 15 of arXiv:1401.2748v3) exactly
     for row in manifest["small_nr_table"]:
         if row["r"] == 6:
             assert row["n_r"] == 27
-            assert row["gpx_table1"] == 24
+            assert row["gpx_table4"] == 24
         else:
-            assert row["n_r"] == row["gpx_table1"], row
+            assert row["n_r"] == row["gpx_table4"], row
+    # Confirm corrected exact band counts and extended totals flagged in independent audit
+    small_by_r = {row["r"]: row for row in manifest["small_nr_table"]}
+    assert small_by_r[5]["m_eq_1"] == 10
+    assert small_by_r[8]["m_eq_1"] == 16
+    assert small_by_r[11]["m_eq_1"] == 36
+    ext_by_r = {row["r"]: row for row in manifest["extended_nr_table"]}
+    assert ext_by_r[60]["n_r"] == 2261 and ext_by_r[60]["m_eq_1"] == 486
+    assert ext_by_r[150]["n_r"] == 12100 and ext_by_r[150]["m_eq_1"] == 2318
+    assert ext_by_r[200]["n_r"] == 20435 and ext_by_r[200]["m_eq_1"] == 3442
+    assert ext_by_r[400]["n_r"] == 72495 and ext_by_r[400]["m_eq_1"] == 13224
+    assert ext_by_r[500]["n_r"] == 107839 and ext_by_r[500]["m_eq_1"] == 19188
 
 
 def test_decoder_zero_errors() -> None:
@@ -63,6 +74,8 @@ def test_decoder_zero_errors() -> None:
         assert row["errors"] == 0
         assert row["decoded_ok"] == row["good"]
         assert row["m1_m2_nonps_overlap"] == 0
+    # Explicit regression test for r=30, p=11, s=137 (good three-run right cut with a0 = 2 > 1)
+    assert vzf.decode_prime(vzf.z_by_levels(30, 137, 11), 30) == 11
 
 
 def test_exact_det_and_level_small() -> None:
@@ -90,3 +103,7 @@ def test_hp_manifest_consistency() -> None:
     assert hp["C_exact_50dps"].startswith("2.417522789088")
     assert hp["k1_net_50dps"].startswith("0.958333333333")
     assert hp["k1_ratio_50dps"].startswith("0.851851851851")
+    by_r = {row["r"]: row for row in hp["finite_r_comparison"]}
+    assert abs(float(by_r[15]["c_eff_pnt"]) - 2.2469) < 1e-4
+    assert abs(float(by_r[100]["c_eff_pnt"]) - 2.5677) < 1e-4
+    assert abs(float(by_r[500]["c_eff_pnt"]) - 2.6393) < 1e-4

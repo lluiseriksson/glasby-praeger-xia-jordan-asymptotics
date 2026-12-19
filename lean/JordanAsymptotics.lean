@@ -811,7 +811,7 @@ theorem k1_constant_cross_mul :
     9 * 24 - 4 * 8 = 23 * 8 ∧ 23 * 8 * 27 = 24 * 9 * 23 := by
   decide
 
-/-! ## 7. Exact finite kernel certificate: n_6 = 27 (erratum to 24 in Table 1 of arXiv:1401.2748) -/
+/-! ## 7. Exact finite kernel certificate: n_6 = 27 (erratum to 24 in Table 4, p. 15 of arXiv:1401.2748v3) -/
 
 /-- Exact 5-bit zero-indicator mask for `(r, s, p)` computed from the level-`k` theorem. -/
 def zMaskAt (r s p : Nat) : Nat :=
@@ -858,7 +858,7 @@ def allMasksR6 : List Nat :=
 theorem n6_eq_27 : allMasksR6.length = 27 := by
   decide
 
-/-- Exact kernel verification of `n_1..n_5` matching GPX Table 1: `1, 2, 4, 8, 14`. -/
+/-- Exact kernel verification of `n_1..n_5` matching GPX Table 4 (p. 15): `1, 2, 4, 8, 14`. -/
 def allMasksFor (r : Nat) (primeMods : List (Nat × Nat)) : List Nat :=
   let pairs := primeMods.flatMap (fun pm =>
     (List.range pm.2).map (fun s0 => (pm.1, pm.2 + s0)))

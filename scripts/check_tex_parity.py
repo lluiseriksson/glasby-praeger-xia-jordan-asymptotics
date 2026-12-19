@@ -25,7 +25,7 @@ def main() -> None:
     assert len(parsed_small) == 12, f"Expected 12 rows in tab:small-nr, got {len(parsed_small)}"
     for row in manifest["small_nr_table"]:
         r = row["r"]
-        exp = (row["n_r"], row["gpx_table1"], row["m_ge_3"], row["m_eq_2"], row["m_eq_1"])
+        exp = (row["n_r"], row["gpx_table4"], row["m_ge_3"], row["m_eq_2"], row["m_eq_1"])
         assert parsed_small[r] == exp, f"tab:small-nr mismatch r={r}: {parsed_small[r]} != {exp}"
 
     # 2. Check Table 2 (extended n_r and normalized comparison)
@@ -88,6 +88,13 @@ def main() -> None:
     audit = (root / "lean" / "AuditAxioms.lean").read_text()
     lean_thms = re.findall(r"^#print axioms (\S+)", audit, re.M)
     assert len(lean_thms) == 25, len(lean_thms)
+
+    # 6. Check prose C_eff(10^3..10^6) values match hp_manifest.json
+    large_by_r = {row["r"]: float(row["c_eff_pnt"]) for row in hp["large_r_pnt_c_eff"]}
+    for r_lg, label in [(1000, r"10\^3"), (10000, r"10\^4"), (100000, r"10\^5"), (1000000, r"10\^6")]:
+        m_lg = re.search(rf"C_\{{\\mathrm\{{eff\}}\}}\({label}\)\s*\\approx\s*([0-9.]+)", tex)
+        assert m_lg, f"Missing C_eff({r_lg}) in prose"
+        assert abs(float(m_lg.group(1)) - large_by_r[r_lg]) < 1e-3, (r_lg, m_lg.group(1), large_by_r[r_lg])
 
     print(f"TEX_PARITY_OK: tab1={len(parsed_small)} tab2={len(parsed_ext)} tab3={len(parsed_dec)} tab4={len(parsed_w)} lean_thms={len(lean_thms)}")
 

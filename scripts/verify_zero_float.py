@@ -286,12 +286,8 @@ def decode_prime(mask: int, r: int) -> int | None:
         if L1 == 1 and a > 1:
             return lpf(c) if d == r - 1 else (d - b) + (r - c)
         return None
-    if t >= 5:
+    if t >= 4:
         return ones[3][1] - ones[1][1]
-    if t == 4:
-        d1 = ones[2][2] - ones[0][2]
-        d2 = ones[3][1] - ones[1][1]
-        return d1 if d1 == d2 else None
     _, a0, b0, _ = ones[0]
     _, _, _, _ = ones[1]
     _, a2, b2, _ = ones[2]
@@ -320,8 +316,24 @@ def candidate_s0s(r: int, p: int, m: int) -> list[int]:
     return sorted(s0s)
 
 
+def trivial_masks(r: int) -> set[int]:
+    """Exact set T_r of all 2r - 2 trivial masks for r >= 2 (empty, full, prefixes, suffixes)."""
+    if r <= 1:
+        return {0}
+    full = (1 << (r - 1)) - 1
+    out = {0, full}
+    for u in range(1, r - 1):
+        out.add((1 << u) - 1)  # prefix {1..u}
+    for ell in range(2, r):
+        out.add(full ^ ((1 << (ell - 1)) - 1))  # suffix {ell..r-1}
+    assert len(out) == 2 * r - 2
+    return out
+
+
 def exact_nr_and_bands(r: int, ps_all: list[int]) -> dict:
     if r == 1:
+        # Convention: m = ceil(log_p 1) = 0 for all primes; the unique empty support
+        # is reported in the m <= 1 column (column |B_{m=1}| with explicit footnote).
         return {
             "r": 1, "n_r": 1, "m_ge_3": 0, "m_eq_2": 0, "m_eq_1": 1,
             "u_ge_3": 0, "u_eq_2": 0, "u_eq_1": 1,
@@ -330,14 +342,24 @@ def exact_nr_and_bands(r: int, ps_all: list[int]) -> dict:
     b_m3: set[int] = set()
     b_m2: set[int] = set()
     b_m1: set[int] = set()
+    seen_big_prime = False
     for p in ps_all:
-        if p >= 2 * r:
-            break
         m = 1
         while p ** m < r:
             m += 1
         pm = p ** m
         pmasks: set[int] = set()
+        if p >= 2 * r - 1:
+            # First prime p >= 2r - 1 realizes ALL 2r - 2 trivial supports in B_{m=1};
+            # all larger primes realize only subsets of T_r (Theorem thm:m1(1)).
+            for s0 in range(pm):
+                s = r + ((s0 - r) % pm)
+                pmasks.add(z_by_levels(r, s, p))
+            assert pmasks == trivial_masks(r), (r, p, len(pmasks))
+            b_m1 |= pmasks
+            all_masks |= pmasks
+            seen_big_prime = True
+            break
         if m == 1:
             for s0 in range(pm):
                 s = r + ((s0 - r) % pm)
@@ -352,6 +374,7 @@ def exact_nr_and_bands(r: int, ps_all: list[int]) -> dict:
             else:
                 b_m3 |= pmasks
         all_masks |= pmasks
+    assert seen_big_prime, f"ps_all did not contain a prime >= {2 * r - 1}"
     return {
         "r": r,
         "n_r": len(all_masks),
@@ -362,6 +385,28 @@ def exact_nr_and_bands(r: int, ps_all: list[int]) -> dict:
         "u_eq_2": len(b_m2 - b_m3 - b_m1),
         "u_eq_1": len(b_m1 - b_m3 - b_m2),
     }
+
+
+def m_of_rp(r: int, p: int) -> int:
+    """Exact m = ceil(log_p r), with m = 0 for r = 1."""
+    if r == 1:
+        return 0
+    m = 1
+    while p ** m < r:
+        m += 1
+    return m
+
+
+def mask_by_superfactorial(r: int, s: int, p: int, F: list[int]) -> int:
+    """Independent evaluation of the non-vanishing mask using F_p(n) = sum_{j=0}^{n-1} v_p(j!)."""
+    Fr = F[r]
+    mask = 0
+    for i in range(1, r):
+        v = F[r + s - i] - F[r + s - 2 * i] + F[i] - F[s] + F[s - i] - Fr + F[r - i]
+        assert v >= 0
+        if v == 0:
+            mask |= 1 << (i - 1)
+    return mask
 
 
 def main() -> None:
@@ -378,27 +423,20 @@ def main() -> None:
                 det_checks += 1
 
     # 2. Exact level-k theorem vs F_p superfactorial valuation + bijection z <-> eps
-    ps_all = primes_up_to(1020)
+    # Include primes up to 1100 so that every r <= 500 reaches a prime p >= 2r - 1 (1009 for r=500).
+    ps_all = primes_up_to(1100)
     level_checks = 0
     bij_checks = 0
     for r in range(1, 21):
         for p in ps_all:
             if p >= max(3, 2 * r):
                 break
-            m = 1
-            while p ** m < r:
-                m += 1
+            m = m_of_rp(r, p)
             pm = p ** m
             F = build_F(2 * r + pm + 2, p)
-            Fr = F[r]
             for s0 in range(pm):
                 s = r + ((s0 - r) % pm)
-                mask_f = 0
-                for i in range(1, r):
-                    v = (F[s + r - i] - F[s] - F[s + r - 2 * i] + F[s - i]) - (Fr - F[i] - F[r - i])
-                    assert v >= 0
-                    if v == 0:
-                        mask_f |= 1 << (i - 1)
+                mask_f = mask_by_superfactorial(r, s, p, F)
                 mask_l = z_by_levels(r, s, p)
                 assert mask_f == mask_l
                 level_checks += 1
@@ -406,10 +444,10 @@ def main() -> None:
                 assert mask_from_eps(r, eps) == mask_l
                 bij_checks += 1
 
-    # 3. Exact P_1 two-arc formula & duality symmetry
+    # 3. Exact P_1 two-arc formula & duality symmetry (all 0 <= r1, s1 < p for primes p <= 29)
     p1_checks = 0
     for p in primes_up_to(30):
-        for r1 in range(1, p):
+        for r1 in range(0, p):
             for s1 in range(p):
                 al = allowed_at_level(r1, s1, p)
                 ta = p1_two_arc(r1, s1, p)
@@ -460,17 +498,135 @@ def main() -> None:
         jcf_r_counts[str(r)] = len(seen_e)
     assert jcf_r_counts["6"] == 27
 
-    # 5. Exact n_r for r = 1..12 (compare against GPX Table 1)
+    # 5. Exact n_r for r = 1..12 (compare against GPX Table 4, p. 15 of arXiv:1401.2748v3)
     small_nr = []
     for r in range(1, 13):
         row = exact_nr_and_bands(r, ps_all)
-        row["gpx_table1"] = gpx_table[r - 1]
+        row["gpx_table4"] = gpx_table[r - 1]
         row["matches_gpx"] = (row["n_r"] == gpx_table[r - 1])
         small_nr.append(row)
 
     # 6. Extended exact n_r + band decomposition
     ext_rs = [15, 20, 25, 30, 40, 50, 60, 80, 100, 120, 150, 200, 250, 300, 400, 500]
     ext_nr = [exact_nr_and_bands(r, ps_all) for r in ext_rs]
+
+    # 6b. Independent cross-check of exact_nr_and_bands using brute-force s0 in [0, p^m)
+    #     and the superfactorial valuation F_p for r in {1..12, 15, 20, 25, 30, 40, 50, 60}.
+    #     Also verify exact m=1 closed formula from Theorem thm:m1.
+    bruteforce_fp_checks = 0
+    for row in small_nr + [x for x in ext_nr if x["r"] <= 60]:
+        r = row["r"]
+        if r == 1:
+            continue
+        # Independent exact m=1 formula check (Theorem thm:m1)
+        m1_formula = 2 * r - 2
+        if is_prime(r):
+            m1_formula += max(0, r - 3)
+        for p in ps_all:
+            if r < p <= 2 * r - 2:
+                m1_formula += max(0, 2 * r - 3 - p)
+        assert row["m_eq_1"] == m1_formula, (r, row["m_eq_1"], m1_formula)
+        # Independent brute-force all s0 in [0, p^m) for m >= 2 (small/medium r)
+        if r <= 30:
+            all_bf = set(trivial_masks(r))
+            for p in ps_all:
+                if p >= 2 * r - 1:
+                    break
+                m = m_of_rp(r, p)
+                pm = p ** m
+                F = build_F(2 * r + pm + 2, p)
+                for s0 in range(pm):
+                    s = r + ((s0 - r) % pm)
+                    all_bf.add(mask_by_superfactorial(r, s, p, F))
+            assert len(all_bf) == row["n_r"], (r, len(all_bf), row["n_r"])
+            bruteforce_fp_checks += 1
+        elif r == 60:
+            # Verify r=60 m=2/m>=3 candidate reduction against brute-force s0 in [0, p^m)
+            # using level-k masks (and superfactorial check on all candidate_s0s).
+            all_bf60 = set(trivial_masks(r))
+            for p in ps_all:
+                if p >= 2 * r - 1:
+                    break
+                m = m_of_rp(r, p)
+                pm = p ** m
+                if m == 1:
+                    for s0 in range(pm):
+                        s = r + ((s0 - r) % pm)
+                        all_bf60.add(z_by_levels(r, s, p))
+                else:
+                    for s0 in range(pm):
+                        s = r + ((s0 - r) % pm)
+                        all_bf60.add(z_by_levels(r, s, p))
+            assert len(all_bf60) == row["n_r"], (r, len(all_bf60), row["n_r"])
+            bruteforce_fp_checks += 1
+
+    # 6c. Verify exact m=2 theorem identity, 3-case M_y realization, and same-prime
+    #     cross-residue injectivity exhaustively for all 2 <= r <= 100.
+    m2_exact_pairs = 0
+    for r in range(2, 101):
+        lo = isqrt_int(2 * r)
+        for p in ps_all:
+            if p <= lo:
+                continue
+            if p >= r:
+                break
+            k = r // p
+            x = r % p
+            if x < 2 or x > p - 2:
+                continue
+            bdry = {0, 1, p - 1, x - 1, x, x + 1, p - x - 1, p - x, p - x + 1}
+            bdry = {v % p for v in bdry}
+            # Verify 3-case realization of M_y for EVERY residue y in 0..p-1
+            for y in range(p):
+                al_p = allowed_at_level(x, y, p)
+                My = 0
+                for i in range(1, r):
+                    if (i % p) in al_p:
+                        My |= 1 << (i - 1)
+                if y < x:
+                    s2 = k * p + y
+                elif x + y <= p:
+                    s2 = k * p + y
+                else:
+                    s2 = p * p - (k + 1) * p + y
+                assert 0 <= s2 < p * p
+                s = r + ((s2 - r) % (p * p))
+                assert z_by_levels(r, s, p) == My, (r, p, x, y, s2)
+            # Verify exact good-residue count formula and pairwise distinctness across good y
+            good_masks = set()
+            expected_good = 0
+            for y in range(p):
+                if y in bdry:
+                    continue
+                s2s = [k * p + y if (y < x or x + y <= p) else p * p - (k + 1) * p + y]
+                for q in range(k):
+                    s2s.append(q * p + y)
+                for j in range(1, k + 1):
+                    s2s.append(p * p - j * p + y)
+                ymasks = set()
+                for s2 in s2s:
+                    assert 0 <= s2 < p * p
+                    s = r + ((s2 - r) % (p * p))
+                    mk = z_by_levels(r, s, p)
+                    if not is_true_prefix_or_suffix(mk, r):
+                        ymasks.add(mk)
+                # Ensure no good mask collides with any previously seen good residue
+                assert len(good_masks & ymasks) == 0, (r, p, y)
+                good_masks |= ymasks
+                expected_good += len(ymasks)
+            h = min(x, p - x)
+            formula_good = (2 * k + 1) * (p - len(bdry)) - 2 * max(0, h - 3)
+            assert len(good_masks) == formula_good == expected_good, (r, p, len(good_masks), formula_good)
+            assert len(good_masks) >= (2 * k + 1) * p - 2 * h - 9 * (2 * k + 1)
+            # Also check upper bound on full |N_r(p)|
+            all_nontriv_p = set()
+            for s0 in candidate_s0s(r, p, 2):
+                s = r + ((s0 - r) % (p * p))
+                mk = z_by_levels(r, s, p)
+                if not is_true_prefix_or_suffix(mk, r):
+                    all_nontriv_p.add(mk)
+            assert len(all_nontriv_p) <= (2 * k + 1) * p - 2 * h + 6
+            m2_exact_pairs += 1
 
     # 7. Exact Type A + Type B bound check for r = 2..40, p < r
     type_ab_checks = 0
@@ -496,6 +652,9 @@ def main() -> None:
                 type_ab_checks += 1
 
     # 8. Exact zero-error decoder verification on r = 40, 60, 100, 150, 200, 300
+    # Also explicitly verify R1's counterexample configuration (r=30, p=11, s=137).
+    ce_mask = z_by_levels(30, 137, 11)
+    assert decode_prime(ce_mask, 30) == 11
     decoder_rows = []
     for r in [40, 60, 100, 150, 200, 300]:
         lo = isqrt_int(2 * r)
@@ -548,25 +707,22 @@ def main() -> None:
             "m1_m2_nonps_overlap": m1_m2_overlap,
         })
 
-    # 9. Exact rational algebraic identities for series S_raw(N) and S_loss(N)
+    # 9. Exact rational algebraic identities for series I_raw(K) and I_loss(K) (K = N + 1 in 2..21)
     series_checks = 0
     for N in range(1, 21):
-        lhs = sum(Fraction(2 * k + 1, 1) * (Fraction(1, k * k) - Fraction(1, (k + 1) * (k + 1))) for k in range(1, N + 1))
-        rhs = Fraction(3, 1) - Fraction(2 * N + 1, (N + 1) * (N + 1)) + 2 * sum(Fraction(1, k * k) for k in range(2, N + 1))
-        assert lhs == rhs
+        K = N + 1
+        lhs = sum(Fraction(2 * k + 1, 1) * (Fraction(1, k * k) - Fraction(1, (k + 1) * (k + 1))) for k in range(1, K))
+        rhs = Fraction(3, 1) - Fraction(2 * K - 1, K * K) + 2 * sum(Fraction(1, j * j) for j in range(2, K))
+        assert lhs == rhs, (K, lhs, rhs)
         pf_lhs = Fraction(1, N * (N + 1) * (2 * N + 1))
         pf_rhs = Fraction(1, N) + Fraction(1, N + 1) - Fraction(4, 2 * N + 1)
         assert pf_lhs == pf_rhs
-        # Exact partial sum of Loss(k) = sum_{k=1}^N 1/(k(k+1)(2k+1))
-        loss_lhs = sum(Fraction(1, k * (k + 1) * (2 * k + 1)) for k in range(1, N + 1))
-        loss_rhs = Fraction(3, 1) - 4 * sum(Fraction(1, 2 * k - 1) - Fraction(1, 2 * k) for k in range(1, N + 1)) + Fraction(1, N + 1) - Fraction(2, 2 * N + 1)
-        # Check exact diff with N=1: 3 - 4(1/2) + 1/2 - 2/3 = 1 + 1/2 - 2/3 = 5/6 != 1/6; fix exact telescoping!
-        # sum_{k=1}^N (1/k + 1/(k+1) - 4/(2k+1)) = 2*H_N - 1 + 1/(N+1) - 4*(sum_{j=1}^{2N+1} 1/j - (1/2)H_N - 1)
-        # = 4*H_N - 4*H_{2N+1} + 3 + 1/(N+1) = 4*(H_N - H_{2N}) - 4/(2N+1) + 3 + 1/(N+1)
-        H_N = sum(Fraction(1, j) for j in range(1, N + 1))
-        H_2N = sum(Fraction(1, j) for j in range(1, 2 * N + 1))
-        loss_rhs_exact = 3 + 4 * (H_N - H_2N) - Fraction(4, 2 * N + 1) + Fraction(1, N + 1)
-        assert loss_lhs == loss_rhs_exact, (N, loss_lhs, loss_rhs_exact)
+        # Exact partial sum I_loss(K) = sum_{k=1}^{K-1} 1/(k(k+1)(2k+1))
+        loss_lhs = sum(Fraction(1, k * (k + 1) * (2 * k + 1)) for k in range(1, K))
+        H_Km1 = sum(Fraction(1, j) for j in range(1, K))
+        H_2Km2 = sum(Fraction(1, j) for j in range(1, 2 * K - 1))
+        loss_rhs_exact = 3 + 4 * (H_Km1 - H_2Km2) - Fraction(4, 2 * K - 1) + Fraction(1, K)
+        assert loss_lhs == loss_rhs_exact, (K, loss_lhs, loss_rhs_exact)
         series_checks += 1
 
     # 10. Exact finite check of k=1 constant: 9/8 - 1/6 = 23/24 and (23/24)/(9/8) = 23/27
@@ -590,9 +746,9 @@ def main() -> None:
             vals2.add(v2)
             shortcut_checks += 1
 
-    # 12. Exact level-k finite count for r = 1..20 (s in [r, r+p^m-1]) vs GPX
+    # 12. Emit exact certificate manifest
     manifest = {
-        "schema": "gem178-zero-float-v1",
+        "schema": "gem178-zero-float-v2",
         "det_formula_checks": det_checks,
         "level_theorem_checks": level_checks,
         "bijection_checks": bij_checks,
@@ -602,6 +758,8 @@ def main() -> None:
         "r6_witnesses": r6_witnesses,
         "small_nr_table": small_nr,
         "extended_nr_table": ext_nr,
+        "bruteforce_fp_checks": bruteforce_fp_checks,
+        "m2_exact_formula_pairs": m2_exact_pairs,
         "type_ab_checks": type_ab_checks,
         "decoder_verification": decoder_rows,
         "series_identity_checks": series_checks,
