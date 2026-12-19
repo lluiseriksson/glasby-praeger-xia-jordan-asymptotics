@@ -1,0 +1,27 @@
+import JordanAsymptotics
+
+#print axioms JordanAsymptotics.prevOne_lt_of_pos
+#print axioms JordanAsymptotics.distPrev_pos
+#print axioms JordanAsymptotics.epsAt_of_false
+#print axioms JordanAsymptotics.epsAt_of_true
+#print axioms JordanAsymptotics.epsAt_gt_iff_true
+#print axioms JordanAsymptotics.z_eq_of_eps_eq
+#print axioms JordanAsymptotics.inAllowedSet_iff_twoArc
+#print axioms JordanAsymptotics.inAllowedSet_symm
+#print axioms JordanAsymptotics.inAllowedSet_duality
+#print axioms JordanAsymptotics.cyclic_pigeonhole
+#print axioms JordanAsymptotics.mod_pow_eq_of_le
+#print axioms JordanAsymptotics.allowed_level_periodic
+#print axioms JordanAsymptotics.coprime_of_distinct_primes
+#print axioms JordanAsymptotics.shortcut_mul_distinct
+#print axioms JordanAsymptotics.quotient_bound_mid_primes
+#print axioms JordanAsymptotics.m1_recovers_prime
+#print axioms JordanAsymptotics.type_ab_bound
+#print axioms JordanAsymptotics.loss_partial_fraction_num
+#print axioms JordanAsymptotics.raw_band_numerator
+#print axioms JordanAsymptotics.k1_constant_cross_mul
+#print axioms JordanAsymptotics.r6_witnesses_count
+#print axioms JordanAsymptotics.r6_witnesses_all_ge6
+#print axioms JordanAsymptotics.r6_witnesses_27_distinct_masks
+#print axioms JordanAsymptotics.n6_eq_27
+#print axioms JordanAsymptotics.n1_to_n5_exact

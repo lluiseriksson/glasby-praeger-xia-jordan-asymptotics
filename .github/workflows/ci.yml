@@ -1,0 +1,53 @@
+name: Verify 5-Layer Proofs
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Python dependencies
+        run: |
+          pip install --no-cache-dir mpmath pytest matplotlib numpy
+
+      - name: Layer 1 - Exact zero-float verification
+        run: python scripts/verify_zero_float.py
+
+      - name: Layer 2 - Supplementary 50-digit mpmath check
+        run: python scripts/hp_check.py
+
+      - name: Layer 3 - pytest strict check
+        run: pytest -v -W error tests/test_all.py
+
+      - name: Layer 3b - LaTeX table parity check
+        run: python scripts/check_tex_parity.py
+
+      - name: Verify SHA256SUMS
+        run: sha256sum -c SHA256SUMS
+
+      - name: Layer 4 - Install elan and Lean 4.36.0
+        run: |
+          curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      - name: Build and kernel-check Pure-Init Lean 4.36.0
+        working-directory: lean
+        run: |
+          lake build
+          lake env lean AuditAxioms.lean > audit.log
+          cat audit.log
+          if grep -E "Classical\.choice|sorryAx|Lean\.ofReduceBool|Lean\.trustCompiler" audit.log; then
+            echo "FORBIDDEN AXIOM DETECTED"
+            exit 1
+          fi
+          lake env leanchecker --fresh JordanAsymptotics

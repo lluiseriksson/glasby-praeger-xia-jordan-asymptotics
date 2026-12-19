@@ -1,0 +1,12 @@
+name = "JordanAsymptotics"
+version = "0.1.0"
+defaultTargets = ["JordanAsymptotics", "AuditAxioms"]
+
+[leanOptions]
+warningAsError = true
+
+[[lean_lib]]
+name = "JordanAsymptotics"
+
+[[lean_lib]]
+name = "AuditAxioms"
